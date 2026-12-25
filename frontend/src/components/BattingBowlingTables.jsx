@@ -11,17 +11,17 @@ export function BattingBowlingTables({ match }) {
   return (
     <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
       {/* Batting Card */}
-      <div className="bg-[#182438] border border-[#24344F] rounded-2xl overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-[#24344F] flex items-center justify-between">
-          <h3 className="text-sm font-bold text-white">Batting • {match.batting_team}</h3>
-          <span className="text-[11px] text-[#00D084] font-semibold">
-            {match.total_fours ?? 0} fours • {match.total_sixes ?? 0} sixes
+      <div className="ott-card rounded-2xl overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-[#263754] flex items-center justify-between">
+          <h3 className="text-xs font-extrabold uppercase tracking-wider text-white">Batting · {match.batting_team}</h3>
+          <span className="text-[11px] text-[#60A5FA] font-bold">
+            {match.total_fours ?? 0} fours · {match.total_sixes ?? 0} sixes
           </span>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="text-[11px] uppercase tracking-wider text-[#9CA3AF] bg-[#121C2D]">
+              <tr className="text-[10px] uppercase tracking-wider text-[#A8B5CC] bg-[#050914]">
                 <th className="text-left py-2.5 px-4 font-semibold">Batter</th>
                 <th className="text-right py-2.5 px-2.5 font-semibold">R</th>
                 <th className="text-right py-2.5 px-2.5 font-semibold">B</th>
@@ -30,32 +30,32 @@ export function BattingBowlingTables({ match }) {
                 <th className="text-right py-2.5 px-4 font-semibold">SR</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#1F2F49]">
+            <tbody className="divide-y divide-[#263754]">
               {(activeBatters.length ? fullBatters : []).map((b) => (
                 <tr
                   key={b.name}
-                  className={b.on_strike ? 'bg-[#00D084]/10' : b.at_crease ? 'bg-[#121C2D]/40' : ''}
+                  className={b.on_strike ? 'bg-[#1769FF]/15' : b.at_crease ? 'bg-[#080F20]/40' : ''}
                 >
                   <td className="py-2.5 px-4">
                     <div className="flex items-center gap-2">
-                      <span className={`font-semibold ${b.on_strike ? 'text-[#00D084]' : b.is_out ? 'text-gray-400' : 'text-white'}`}>
+                      <span className={`font-semibold ${b.on_strike ? 'text-[#60A5FA]' : b.is_out ? 'text-gray-400' : 'text-white'}`}>
                         {b.name}
                         {b.on_strike ? '*' : ''}
                       </span>
                       {b.on_strike && (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#00D084]/20 text-[#00D084] font-bold">
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#1769FF]/25 text-[#60A5FA] font-bold">
                           STR
                         </span>
                       )}
                     </div>
-                    <p className="text-[11px] text-[#9CA3AF]">
+                    <p className="text-[11px] text-[#A8B5CC]">
                       {b.is_out ? `${b.wicket_type || 'out'}${b.bowler ? ` b ${b.bowler}` : ''}` : b.at_crease ? 'not out' : ''}
                     </p>
                   </td>
                   <td className="text-right py-2.5 px-2.5 font-bold text-white">{b.runs}</td>
-                  <td className="text-right py-2.5 px-2.5 text-[#9CA3AF]">{b.balls}</td>
-                  <td className="text-right py-2.5 px-2.5 text-[#9CA3AF]">{b.fours}</td>
-                  <td className="text-right py-2.5 px-2.5 text-[#9CA3AF]">{b.sixes}</td>
+                  <td className="text-right py-2.5 px-2.5 text-[#A8B5CC]">{b.balls}</td>
+                  <td className="text-right py-2.5 px-2.5 text-[#A8B5CC]">{b.fours}</td>
+                  <td className="text-right py-2.5 px-2.5 text-[#A8B5CC]">{b.sixes}</td>
                   <td className="text-right py-2.5 px-4 text-gray-300 font-medium">
                     {Number(b.strike_rate || 0).toFixed(1)}
                   </td>
@@ -63,7 +63,7 @@ export function BattingBowlingTables({ match }) {
               ))}
               {fullBatters.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="py-6 text-center text-xs text-[#9CA3AF]">
+                  <td colSpan={6} className="py-6 text-center text-xs text-[#A8B5CC]">
                     Waiting for opening batters...
                   </td>
                 </tr>
@@ -74,19 +74,19 @@ export function BattingBowlingTables({ match }) {
       </div>
 
       {/* Bowling Card */}
-      <div className="bg-[#182438] border border-[#24344F] rounded-2xl overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-[#24344F] flex items-center justify-between">
-          <h3 className="text-sm font-bold text-white">Bowling • {match.bowling_team}</h3>
+      <div className="ott-card rounded-2xl overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-[#263754] flex items-center justify-between">
+          <h3 className="text-xs font-extrabold uppercase tracking-wider text-white">Bowling · {match.bowling_team}</h3>
           {currentBowler && (
-            <span className="text-[11px] text-[#FACC15] font-semibold">
-              Current: {currentBowler.name}
+            <span className="text-[11px] text-[#FACC15] font-bold">
+              Attack: {currentBowler.name}
             </span>
           )}
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="text-[11px] uppercase tracking-wider text-[#9CA3AF] bg-[#121C2D]">
+              <tr className="text-[10px] uppercase tracking-wider text-[#A8B5CC] bg-[#050914]">
                 <th className="text-left py-2.5 px-4 font-semibold">Bowler</th>
                 <th className="text-right py-2.5 px-2.5 font-semibold">O</th>
                 <th className="text-right py-2.5 px-2.5 font-semibold">R</th>
@@ -94,7 +94,7 @@ export function BattingBowlingTables({ match }) {
                 <th className="text-right py-2.5 px-4 font-semibold">Econ</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#1F2F49]">
+            <tbody className="divide-y divide-[#263754]">
               {fullBowlers.map((bw) => (
                 <tr key={bw.name} className={bw.is_current ? 'bg-[#FACC15]/10' : ''}>
                   <td className="py-2.5 px-4">
@@ -110,7 +110,7 @@ export function BattingBowlingTables({ match }) {
                     </div>
                   </td>
                   <td className="text-right py-2.5 px-2.5 text-gray-300">{bw.overs}</td>
-                  <td className="text-right py-2.5 px-2.5 text-[#9CA3AF]">{bw.runs}</td>
+                  <td className="text-right py-2.5 px-2.5 text-[#A8B5CC]">{bw.runs}</td>
                   <td className="text-right py-2.5 px-2.5 font-bold text-white">{bw.wickets}</td>
                   <td className="text-right py-2.5 px-4 text-gray-300 font-medium">
                     {Number(bw.economy || 0).toFixed(2)}
@@ -119,7 +119,7 @@ export function BattingBowlingTables({ match }) {
               ))}
               {fullBowlers.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="py-6 text-center text-xs text-[#9CA3AF]">
+                  <td colSpan={5} className="py-6 text-center text-xs text-[#A8B5CC]">
                     Waiting for first over...
                   </td>
                 </tr>

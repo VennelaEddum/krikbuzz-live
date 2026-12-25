@@ -3,8 +3,8 @@ import { Loader2 } from 'lucide-react';
 
 export function LoadingState({ label = 'Loading match data...' }) {
   return (
-    <div className="flex flex-col items-center justify-center py-16 text-gray-400 gap-3">
-      <Loader2 className="w-7 h-7 animate-spin text-[#00D084]" />
+    <div className="flex flex-col items-center justify-center py-16 text-[#A8B5CC] gap-3">
+      <Loader2 className="w-7 h-7 animate-spin text-[#60A5FA]" />
       <p className="text-sm">{label}</p>
     </div>
   );
@@ -17,11 +17,11 @@ export function BallChip({ ball, size = 'md' }) {
   const total = Number(ball.total_runs || 0);
 
   let label = String(runs);
-  let cls = 'bg-[#1F2F49] text-gray-200 border-[#2B3E5E]';
+  let cls = 'bg-[#101D35] text-gray-200 border-[#263754]';
 
   if (isWicket) {
     label = 'W';
-    cls = 'bg-[#EF4444]/20 text-[#FCA5A5] border-[#EF4444]/50 font-bold';
+    cls = 'bg-[#F43F5E] text-white border-[#FB7185] font-extrabold';
   } else if (dt === 'wide') {
     label = total > 1 ? `${total}wd` : 'Wd';
     cls = 'bg-[#FACC15]/15 text-[#FACC15] border-[#FACC15]/40 font-semibold';
@@ -30,19 +30,19 @@ export function BallChip({ ball, size = 'md' }) {
     cls = 'bg-[#FACC15]/15 text-[#FACC15] border-[#FACC15]/40 font-semibold';
   } else if (dt === 'bye') {
     label = `${ball.extras}b`;
-    cls = 'bg-sky-500/15 text-sky-300 border-sky-500/40 font-semibold';
+    cls = 'bg-[#17294A] text-[#60A5FA] border-[#60A5FA]/40 font-semibold';
   } else if (dt === 'leg_bye') {
     label = `${ball.extras}lb`;
-    cls = 'bg-sky-500/15 text-sky-300 border-sky-500/40 font-semibold';
+    cls = 'bg-[#17294A] text-[#60A5FA] border-[#60A5FA]/40 font-semibold';
   } else if (runs === 6) {
     label = '6';
-    cls = 'bg-[#00D084] text-[#0B1220] border-[#00D084] font-extrabold';
+    cls = 'bg-[#1769FF] text-white border-[#60A5FA] font-extrabold';
   } else if (runs === 4) {
     label = '4';
-    cls = 'bg-[#00A86B]/25 text-[#00D084] border-[#00D084]/50 font-bold';
+    cls = 'bg-[#38BDF8]/20 text-[#38BDF8] border-[#38BDF8]/55 font-extrabold';
   } else if (runs === 0) {
     label = '•';
-    cls = 'bg-[#152033] text-gray-400 border-[#24344F]';
+    cls = 'bg-[#080E1B] text-[#64748B] border-[#1E2F4A]';
   }
 
   const sizeCls = size === 'sm' ? 'min-w-[26px] h-[26px] text-[11px] px-1' : 'min-w-[32px] h-[32px] text-xs px-1.5';
@@ -50,7 +50,7 @@ export function BallChip({ ball, size = 'md' }) {
   return (
     <span
       title={`${ball.over}.${ball.ball} — ${ball.commentary || label}`}
-      className={`inline-flex items-center justify-center rounded-full border ${sizeCls} ${cls} transition-transform`}
+      className={`inline-flex items-center justify-center rounded-full border ${sizeCls} ${cls}`}
     >
       {label}
     </span>

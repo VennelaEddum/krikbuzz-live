@@ -192,6 +192,32 @@ class TestProductionReadiness(unittest.TestCase):
         finally:
             env.teardown()
 
+    def test_large_replay_over_2500_balls_never_drops_socket(self) -> None:
+        """Regression test for live bug: replay > outbound queue maxsize must NOT close the socket."""
+
+        async def _run() -> None:
+            manager = WebSocketManager()
+            ws = _MockWebSocket()
+            total_history = 2500
+
+            def fetch_missed(_mid: str, since: int):
+                return [{"type": "ball", "seq": i, "match_id": "demo", "runs": 1} for i in range(since + 1, total_history + 1)]
+
+            client = await manager.connect_and_replay(ws, "demo", since=0, fetch_missed_balls=fetch_missed)
+            # Wait briefly for sender loop to drain all 2500 messages
+            for _ in range(50):
+                if len(ws.sent) >= total_history:
+                    break
+                await asyncio.sleep(0.05)
+
+            self.assertFalse(client.closed, "Client socket must stay open during large historical replay.")
+            self.assertEqual(len(ws.sent), total_history)
+            self.assertEqual(ws.sent[0]["seq"], 1)
+            self.assertEqual(ws.sent[-1]["seq"], total_history)
+            await manager.disconnect(client)
+
+        asyncio.run(_run())
+
     def test_nginx_proxy_has_websocket_upgrade_and_security_headers(self) -> None:
         nginx_conf = (PROJECT_ROOT / "frontend" / "nginx.conf").read_text(encoding="utf-8")
         self.assertIn("location /api/", nginx_conf)
@@ -203,6 +229,38 @@ class TestProductionReadiness(unittest.TestCase):
         self.assertIn("X-Content-Type-Options", nginx_conf)
         self.assertIn("X-Frame-Options", nginx_conf)
         self.assertIn("location = /healthz", nginx_conf)
+
+    def test_security_headers_and_render_blueprint(self) -> None:
+        env = TestEnvironment()
+        client = env.setup()
+        try:
+            resp = client.get("/api/health")
+            self.assertEqual(resp.headers.get("x-content-type-options"), "nosniff")
+            self.assertEqual(resp.headers.get("x-frame-options"), "DENY")
+            self.assertEqual(resp.headers.get("referrer-policy"), "strict-origin-when-cross-origin")
+
+            auth_resp = client.post("/api/auth/login", json={"email": "nobody@example.com", "password": "wrong"})
+            self.assertEqual(auth_resp.headers.get("cache-control"), "no-store")
+        finally:
+            env.teardown()
+
+        debug_prod = Settings(
+            environment="production",
+            debug=True,
+            jwt_secret_key="a" * 48,
+            cors_origins="https://krikbuzz.example.com",
+            database_url="postgresql://user:pass@db.example.com:5432/krikbuzz",
+            bootstrap_admin_password="short",
+        )
+        issues = debug_prod.validate_production_config()
+        self.assertTrue(any("DEBUG" in i for i in issues))
+        self.assertTrue(any("BOOTSTRAP_ADMIN_PASSWORD" in i for i in issues))
+
+        render_yaml = (PROJECT_ROOT / "render.yaml").read_text(encoding="utf-8")
+        self.assertIn("type: keyvalue", render_yaml)
+        self.assertIn("CRICKET_DATA_PROVIDER", render_yaml)
+        self.assertIn("CRICKET_API_KEY", render_yaml)
+        self.assertIn("healthCheckPath: /api/health", render_yaml)
 
 
 if __name__ == "__main__":

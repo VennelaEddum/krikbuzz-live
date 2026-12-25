@@ -10,7 +10,7 @@ export function PredictionsPage() {
     <div className="space-y-6">
       <div>
         <h2 className="text-2xl font-extrabold tracking-tight">Over Predictions</h2>
-        <p className="text-sm text-[#9CA3AF] mt-1">
+        <p className="text-sm text-[#A8B5CC] mt-1">
           Predict total runs in upcoming overs before they start. One prediction per over — automatically locked when the first ball is bowled.
         </p>
       </div>

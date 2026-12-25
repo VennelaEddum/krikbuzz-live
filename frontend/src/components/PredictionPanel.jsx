@@ -81,35 +81,35 @@ export function PredictionPanel({ compact = false }) {
 
   return (
     <div className="space-y-5">
-      <div className="bg-[#182438] border border-[#24344F] rounded-2xl p-5">
+      <div className="ott-card rounded-2xl p-5">
         <div className="flex items-center justify-between gap-3 mb-4">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#00D084]/15 text-[#00D084] flex items-center justify-center">
+            <div className="w-9 h-9 rounded-xl bg-[#1769FF]/20 text-[#60A5FA] flex items-center justify-center">
               <Target className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base font-bold">Predict Over Runs</h3>
-              <p className="text-xs text-[#9CA3AF]">Exact: 10 pts • Adjacent: 3 pts • Miss: 0 pts</p>
+              <h3 className="text-sm font-extrabold uppercase tracking-wider text-white">Predict Over Runs</h3>
+              <p className="text-xs text-[#A8B5CC]">Exact: 10 pts · Adjacent: 3 pts · Miss: 0 pts</p>
             </div>
           </div>
-          <span className="text-xs px-2.5 py-1 rounded-full bg-[#0B1220] border border-[#24344F] text-[#00D084] font-semibold">
-            Inn {currentInnings} • Over {targetOver}
+          <span className="text-xs px-2.5 py-1 rounded-full bg-[#050914] border border-[#263754] text-[#60A5FA] font-bold">
+            Inn {currentInnings} · Over {targetOver}
           </span>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {!compact && (
             <div className="flex items-center gap-3">
-              <label className="text-xs font-medium text-[#9CA3AF]">Target Over (0-based):</label>
+              <label className="text-xs font-medium text-[#A8B5CC]">Target Over (0-based):</label>
               <input
                 type="number"
                 min={nextOpenOver}
                 max={Math.max(nextOpenOver, (matchDetail?.overs_limit || 20) - 1)}
                 value={targetOver}
                 onChange={(e) => setTargetOver(Number(e.target.value))}
-                className="w-24 px-3 py-1.5 rounded-lg bg-[#0B1220] border border-[#24344F] text-sm font-bold focus:border-[#00D084] focus:outline-none"
+                className="w-24 px-3 py-1.5 rounded-lg bg-[#050914] border border-[#263754] text-sm font-bold focus:border-[#60A5FA] focus:outline-none"
               />
-              <span className="text-[11px] text-[#9CA3AF]">Next open over: {nextOpenOver}</span>
+              <span className="text-[11px] text-[#A8B5CC]">Next open over: {nextOpenOver}</span>
             </div>
           )}
 
@@ -124,21 +124,21 @@ export function PredictionPanel({ compact = false }) {
                   onClick={() => setSelectedBucket(b.id)}
                   className={`p-3.5 rounded-xl border text-left transition disabled:opacity-60 ${
                     active
-                      ? 'bg-[#00D084]/15 border-[#00D084] text-white'
-                      : 'bg-[#0B1220]/70 border-[#24344F] text-gray-300 hover:border-[#00D084]/40'
+                      ? 'bg-[#1769FF]/20 border-[#1769FF] text-white'
+                      : 'bg-[#050914]/70 border-[#263754] text-gray-300 hover:border-[#60A5FA]/40'
                   }`}
                 >
-                  <p className={`text-sm font-extrabold ${active ? 'text-[#00D084]' : 'text-white'}`}>
+                  <p className={`text-sm font-extrabold ${active ? 'text-[#60A5FA]' : 'text-white'}`}>
                     {b.label}
                   </p>
-                  {!compact && <p className="text-[11px] text-[#9CA3AF] mt-1">{b.hint}</p>}
+                  {!compact && <p className="text-[11px] text-[#A8B5CC] mt-1">{b.hint}</p>}
                 </button>
               );
             })}
           </div>
 
           {alreadyPredictedForTarget ? (
-            <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-[#00D084]/10 border border-[#00D084]/30 text-xs text-[#00D084]">
+            <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-[#1769FF]/15 border border-[#60A5FA]/30 text-xs text-[#60A5FA]">
               <Lock className="w-4 h-4 shrink-0" />
               <span>
                 You predicted <strong>{alreadyPredictedForTarget.bucket}</strong> for Inn {alreadyPredictedForTarget.innings} Over {alreadyPredictedForTarget.over} ({alreadyPredictedForTarget.status}).
@@ -148,7 +148,7 @@ export function PredictionPanel({ compact = false }) {
             <button
               type="submit"
               disabled={submitting || matchDetail?.status === 'completed'}
-              className="w-full py-2.5 rounded-xl bg-[#00D084] hover:bg-[#00A86B] text-[#0B1220] font-bold text-sm transition flex items-center justify-center gap-2 disabled:opacity-60"
+              className="w-full py-2.5 rounded-xl bg-[#1769FF] hover:bg-[#3B82F6] text-white font-bold text-sm transition flex items-center justify-center gap-2 disabled:opacity-60"
             >
               {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
               {isAuthenticated ? 'Submit Prediction' : 'Sign In to Predict'}
@@ -159,7 +159,7 @@ export function PredictionPanel({ compact = false }) {
             <div
               className={`px-3.5 py-2 rounded-xl text-xs border ${
                 feedback.type === 'success'
-                  ? 'bg-[#00D084]/15 border-[#00D084]/40 text-[#00D084]'
+                  ? 'bg-[#1769FF]/20 border-[#60A5FA]/40 text-[#60A5FA]'
                   : 'bg-[#EF4444]/15 border-[#EF4444]/40 text-[#FCA5A5]'
               }`}
             >
@@ -170,23 +170,23 @@ export function PredictionPanel({ compact = false }) {
       </div>
 
       {!compact && (
-        <div className="bg-[#182438] border border-[#24344F] rounded-2xl overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-[#24344F]">
+        <div className="bg-[#101D35] border border-[#263754] rounded-2xl overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-[#263754]">
             <h3 className="text-sm font-bold">Your Prediction History</h3>
           </div>
           {!isAuthenticated ? (
-            <div className="p-6 text-center text-sm text-[#9CA3AF]">
+            <div className="p-6 text-center text-sm text-[#A8B5CC]">
               Sign in to track your predictions and points.
             </div>
           ) : myPredictions.length === 0 ? (
-            <div className="p-6 text-center text-sm text-[#9CA3AF]">
+            <div className="p-6 text-center text-sm text-[#A8B5CC]">
               No predictions submitted yet. Pick your first over above!
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="text-[11px] uppercase tracking-wider text-[#9CA3AF] bg-[#121C2D]">
+                  <tr className="text-[11px] uppercase tracking-wider text-[#A8B5CC] bg-[#080F20]">
                     <th className="text-left py-2.5 px-4">Inn / Over</th>
                     <th className="text-left py-2.5 px-3">Predicted</th>
                     <th className="text-left py-2.5 px-3">Actual</th>
@@ -194,28 +194,28 @@ export function PredictionPanel({ compact = false }) {
                     <th className="text-right py-2.5 px-4">Points</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#1F2F49]">
+                <tbody className="divide-y divide-[#263754]">
                   {myPredictions.map((p) => (
                     <tr key={p.id}>
                       <td className="py-2.5 px-4 font-semibold">
                         Inn {p.innings} • Over {p.over}
                       </td>
                       <td className="py-2.5 px-3">
-                        <span className="px-2 py-0.5 rounded-md bg-[#0B1220] border border-[#24344F] text-xs font-bold">
+                        <span className="px-2 py-0.5 rounded-md bg-[#050914] border border-[#263754] text-xs font-bold">
                           {p.bucket}
                         </span>
                       </td>
-                      <td className="py-2.5 px-3 text-xs text-[#9CA3AF]">
+                      <td className="py-2.5 px-3 text-xs text-[#A8B5CC]">
                         {p.actual_runs != null ? `${p.actual_runs} runs (${p.actual_bucket})` : '—'}
                       </td>
                       <td className="py-2.5 px-3">
                         <span
                           className={`inline-flex items-center gap-1 text-xs font-medium capitalize ${
                             p.status === 'settled'
-                              ? 'text-[#00D084]'
+                              ? 'text-[#60A5FA]'
                               : p.status === 'locked'
                               ? 'text-[#FACC15]'
-                              : 'text-[#9CA3AF]'
+                              : 'text-[#A8B5CC]'
                           }`}
                         >
                           {p.status === 'settled' ? (
@@ -228,7 +228,7 @@ export function PredictionPanel({ compact = false }) {
                           {p.status}
                         </span>
                       </td>
-                      <td className="py-2.5 px-4 text-right font-extrabold text-[#00D084]">
+                      <td className="py-2.5 px-4 text-right font-extrabold text-[#60A5FA]">
                         {p.points != null ? `+${p.points}` : '—'}
                       </td>
                     </tr>

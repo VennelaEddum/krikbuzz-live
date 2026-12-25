@@ -28,7 +28,8 @@ class ClientConnection:
     last_sent_seq: int
     replaying: bool = True
     pending_balls: List[dict] = field(default_factory=list)
-    outbound: asyncio.Queue = field(default_factory=lambda: asyncio.Queue(maxsize=500))
+    pending_events: List[dict] = field(default_factory=list)
+    outbound: asyncio.Queue = field(default_factory=lambda: asyncio.Queue(maxsize=2000))
     sender_task: Optional[asyncio.Task] = None
     closed: bool = False
 
@@ -38,9 +39,15 @@ class ClientConnection:
         try:
             self.outbound.put_nowait(payload)
         except asyncio.QueueFull:
-            # Backpressure protection: drop oldest non-ball notice or mark slow client closed
+            # Backpressure protection for live-only stalled clients
             logger.warning("WebSocket outbound queue full for match=%s; closing slow client", self.match_id)
             self.closed = True
+
+    async def enqueue_json_async(self, payload: dict) -> None:
+        """Backpressure-aware enqueue for historical replay so large match histories never drop the socket."""
+        if self.closed:
+            return
+        await self.outbound.put(payload)
 
 
 class WebSocketManager:
@@ -163,12 +170,14 @@ class WebSocketManager:
             missed.sort(key=lambda b: int(b.get("seq", 0)))
 
             for ball in missed:
+                if client.closed:
+                    break
                 seq = int(ball.get("seq", 0))
                 if seq > client.last_sent_seq:
                     client.last_sent_seq = seq
-                    client.enqueue_json(ball)
+                    await client.enqueue_json_async(ball)
 
-            # Atomically drain buffered live balls and transition to live mode
+            # Atomically drain buffered live balls & events and transition to live mode
             async with lock:
                 if client.pending_balls:
                     buffered = sorted(client.pending_balls, key=lambda b: int(b.get("seq", 0)))
@@ -178,6 +187,11 @@ class WebSocketManager:
                         if seq > client.last_sent_seq:
                             client.last_sent_seq = seq
                             client.enqueue_json(ball)
+                if client.pending_events:
+                    events = list(client.pending_events)
+                    client.pending_events.clear()
+                    for evt in events:
+                        client.enqueue_json(evt)
                 client.replaying = False
         except Exception:
             await self.disconnect(client)
@@ -257,7 +271,11 @@ class WebSocketManager:
                 if client.closed:
                     stale.append(client)
                     continue
-                client.enqueue_json(payload)
+                if client.replaying:
+                    if len(client.pending_events) < 500:
+                        client.pending_events.append(payload)
+                else:
+                    client.enqueue_json(payload)
         for client in stale:
             await self.disconnect(client)
 

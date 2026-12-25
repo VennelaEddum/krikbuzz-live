@@ -16,6 +16,7 @@ import re
 from typing import Any, Dict, List, Set, Tuple
 
 from app.config import settings
+from app.services.win_probability import calculate_win_probability
 
 logger = logging.getLogger(__name__)
 
@@ -26,9 +27,19 @@ _UNAVAILABLE_TOPIC_PATTERNS = [
     re.compile(r"\b(crowd|attendance|capacity|seats|parking)\b", re.I),
     re.compile(r"\b(umpire|referee|commentator|coach|owner|sponsor|broadcaster)\b", re.I),
     re.compile(r"\b(toss|won the toss|elected to)\b", re.I),
-    re.compile(r"\b(world cup|ipl history|last year|career|all[- ]time|head to head|next match|tomorrow|who will win)\b", re.I),
+    re.compile(r"\b(world cup|ipl history|last year|career|all[- ]time|head to head|next match|tomorrow)\b", re.I),
     re.compile(r"\b(wife|age|birthday|height|born|married|injury history)\b", re.I),
 ]
+
+_TELUGU_CHAR_RE = re.compile(r"[\u0C00-\u0C7F]")
+
+
+def detect_language(question: str, requested: str = "en") -> str:
+    if requested and requested.lower().startswith("te"):
+        return "te"
+    if _TELUGU_CHAR_RE.search(question):
+        return "te"
+    return "en"
 
 
 def build_match_facts(state: Dict[str, Any]) -> Dict[str, Any]:
@@ -315,25 +326,101 @@ def deterministic_answer(question: str, facts: Dict[str, Any]) -> Tuple[str, Lis
     )
 
 
-async def answer_match_question(question: str, state: Dict[str, Any]) -> Dict[str, Any]:
-    """Answer a fan's question using retrieved database facts + optional Gemini synthesis."""
+def _telugu_answer(question: str, facts: Dict[str, Any], wp: Dict[str, Any]) -> Tuple[str, List[str]]:
+    """Grounded Telugu responder using live match facts & deterministic win probability."""
+    q = question.strip().lower()
+    if _is_unavailable_question(q):
+        return (
+            "ఈ సమాచారం ప్రస్తుత మ్యాచ్ డేటాలో లేదు. స్కోర్, బ్యాటర్లు, బౌలర్లు, రన్ రేట్, వికెట్లు మరియు గెలుపు అవకాశాల గురించి అడగండి.",
+            ["scope_check"],
+        )
+    if any(k in q for k in ("గెలిచే", "గెలుపు", "ఎవరు గెలు", "win", "chance", "probability")):
+        leader = facts["team_a"] if wp["team_a_prob"] >= wp["team_b_prob"] else facts["team_b"]
+        leader_p = max(wp["team_a_prob"], wp["team_b_prob"])
+        return (
+            f"ప్రస్తుత స్కోర్ {facts['batting_team']} {facts['current_score']} ({facts['overs']} ఓవర్లు) ప్రకారం, "
+            f"{leader} గెలిచే అవకాశం ఎక్కువ ({leader_p}%). ({facts['team_a']}: {wp['team_a_prob']}%, {facts['team_b']}: {wp['team_b_prob']}%).",
+            ["win_probability"],
+        )
+    if any(k in q for k in ("బ్యాటింగ్", "క్రీజు", "batting", "striker")):
+        s = facts.get("striker")
+        ns = facts.get("non_striker")
+        if s and ns:
+            return (
+                f"ప్రస్తుతం {facts['batting_team']} తరఫున {s['name']} ({s['runs']} పరుగులు, {s['balls']} బంతులు) "
+                f"మరియు {ns['name']} ({ns['runs']} పరుగులు, {ns['balls']} బంతులు) బ్యాటింగ్ చేస్తున్నారు.",
+                ["striker", "non_striker"],
+            )
+    if any(k in q for k in ("వికెట్లు", "వికెట్", "wickets")):
+        bw = facts.get("top_wicket_taker")
+        if bw and bw.get("wickets", 0) > 0:
+            return (
+                f"అత్యధిక వికెట్లు తీసిన బౌలర్ {bw['name']} ({bw['wickets']} వికెట్లు, {bw['runs']} పరుగులు).",
+                ["top_wicket_taker"],
+            )
+        return ("ఈ మ్యాచ్‌లో ఇంకా వికెట్లు పడలేదు.", ["top_wicket_taker"])
+    if any(k in q for k in ("కావాలి", "లక్ష్యం", "target", "required")):
+        if facts.get("target") is not None:
+            needed = max(0, int(facts["target"]) - int(facts["total_runs"]))
+            return (
+                f"లక్ష్యం {facts['target']}. {facts['batting_team']} గెలవడానికి ఇంకా {needed} పరుగులు కావాలి (RRR {facts['required_run_rate']}).",
+                ["target", "required_run_rate"],
+            )
+        return ("ఇంకా మొదటి ఇన్నింగ్స్ జరుగుతోంది, లక్ష్యం నిర్ధారించబడలేదు.", ["target"])
+    if any(k in q for k in ("రన్ రేట్", "run rate", "crr")):
+        return (
+            f"ప్రస్తుత రన్ రేట్ {facts['run_rate']} ({facts['batting_team']} {facts['current_score']} / {facts['overs']} ఓవర్లు).",
+            ["run_rate"],
+        )
+    return (
+        f"ప్రస్తుతం {facts['batting_team']} {facts['current_score']} ({facts['overs']} ఓవర్లు, రన్ రేట్ {facts['run_rate']}). "
+        f"{facts['team_a']}: {wp['team_a_prob']}%, {facts['team_b']}: {wp['team_b_prob']}%.",
+        ["current_score", "win_probability"],
+    )
+
+
+async def answer_match_question(question: str, state: Dict[str, Any], language: str = "en") -> Dict[str, Any]:
+    """Answer a fan's question using retrieved database facts + deterministic win prob + optional Gemini."""
     facts = build_match_facts(state)
+    wp = calculate_win_probability(state)
+    facts["win_probability"] = {
+        "team_a_prob": wp["team_a_prob"],
+        "team_b_prob": wp["team_b_prob"],
+        "explanation": wp["explanation"],
+        "model_type": wp["model_type"],
+    }
+    lang = detect_language(question, language)
 
     if _is_unavailable_question(question):
-        ans, used = deterministic_answer(question, facts)
-        return {"answer": ans, "grounded": True, "source": "database", "facts_used": used}
+        ans, used = (_telugu_answer(question, facts, wp) if lang == "te" else deterministic_answer(question, facts))
+        return {"answer": ans, "grounded": True, "source": "database", "language": lang, "facts_used": used}
+
+    ql = question.lower()
+    if any(k in ql for k in ("win probability", "chance to win", "who will win", "likely to win", "గెలిచే అవకాశం", "గెలుపు")):
+        if lang == "te":
+            ans, used = _telugu_answer(question, facts, wp)
+        else:
+            leader = facts["team_a"] if wp["team_a_prob"] >= wp["team_b_prob"] else facts["team_b"]
+            ans = (
+                f"Based on the deterministic baseline model, {leader} lead: "
+                f"{facts['team_a']} {wp['team_a_prob']}% vs {facts['team_b']} {wp['team_b_prob']}%. "
+                f"{wp['explanation']}"
+            )
+            used = ["win_probability"]
+        return {"answer": ans, "grounded": True, "source": "deterministic_win_probability", "language": lang, "facts_used": used}
 
     if not settings.gemini_api_key:
-        ans, used = deterministic_answer(question, facts)
-        return {"answer": ans, "grounded": True, "source": "database", "facts_used": used}
+        ans, used = (_telugu_answer(question, facts, wp) if lang == "te" else deterministic_answer(question, facts))
+        return {"answer": ans, "grounded": True, "source": "database", "language": lang, "facts_used": used}
 
     compact_facts = {k: v for k, v in facts.items() if k not in ("batters", "bowlers")}
     compact_facts["top_batters"] = sorted(facts["batters"], key=lambda b: b.get("runs", 0), reverse=True)[:5]
     compact_facts["top_bowlers"] = sorted(facts["bowlers"], key=lambda b: b.get("wickets", 0), reverse=True)[:5]
+    lang_instruction = "Respond in Telugu (తెలుగు) using natural conversational Telugu." if lang == "te" else "Respond in English."
 
     prompt = (
         "You are Krikbuzz Live's grounded cricket assistant. Answer the user's question concisely "
-        "in 1-3 sentences using ONLY the MATCH FACTS JSON below. "
+        f"in 1-3 sentences using ONLY the MATCH FACTS JSON below. {lang_instruction}\n"
         "STRICT RULES:\n"
         "- Never invent, estimate, or alter any statistic, player, or event.\n"
         "- If the question cannot be answered strictly from MATCH FACTS, respond: "
@@ -356,10 +443,10 @@ async def answer_match_question(question: str, state: Dict[str, Any]) -> Dict[st
 
         raw_answer = await asyncio.wait_for(asyncio.to_thread(_call), timeout=6.0)
         if not raw_answer or not validate_numeric_claims(raw_answer, facts):
-            ans, used = deterministic_answer(question, facts)
-            return {"answer": ans, "grounded": True, "source": "database_verified_fallback", "facts_used": used}
-        return {"answer": raw_answer, "grounded": True, "source": "gemini_grounded", "facts_used": ["match_facts"]}
+            ans, used = (_telugu_answer(question, facts, wp) if lang == "te" else deterministic_answer(question, facts))
+            return {"answer": ans, "grounded": True, "source": "database_verified_fallback", "language": lang, "facts_used": used}
+        return {"answer": raw_answer, "grounded": True, "source": "gemini_grounded", "language": lang, "facts_used": ["match_facts"]}
     except Exception as exc:
         logger.warning("Gemini assistant fallback triggered: %s", exc)
-        ans, used = deterministic_answer(question, facts)
-        return {"answer": ans, "grounded": True, "source": "database_fallback", "facts_used": used}
+        ans, used = (_telugu_answer(question, facts, wp) if lang == "te" else deterministic_answer(question, facts))
+        return {"answer": ans, "grounded": True, "source": "database_fallback", "language": lang, "facts_used": used}

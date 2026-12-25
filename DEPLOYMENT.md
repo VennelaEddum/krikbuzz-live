@@ -59,15 +59,18 @@ Caddy automatically provisions TLS certificates and upgrades WebSockets (`wss://
    - `krikbuzz-backend` (Docker Web Service — auto-runs `alembic upgrade head`)
    - `krikbuzz-frontend` (Static Site with SPA rewrite)
 4. Fill in the prompted `sync: false` secrets:
-   - `GEMINI_API_KEY` (backend only)
+   - `GEMINI_API_KEY` (backend only, optional)
+   - `CRICKET_API_KEY` (backend only, optional — leave empty for `demo` mode)
    - `CORS_ORIGINS` = `https://<your-frontend>.onrender.com`
-   - `BOOTSTRAP_ADMIN_EMAIL` & `BOOTSTRAP_ADMIN_PASSWORD`
+   - `BOOTSTRAP_ADMIN_EMAIL` & `BOOTSTRAP_ADMIN_PASSWORD` (12+ chars)
    - `VITE_API_URL` = `https://<your-backend>.onrender.com`
    - `VITE_WS_URL` = `wss://<your-backend>.onrender.com`
 5. Verify against the live public URL:
 ```bash
 python backend/scripts/verify_live_stack.py --base-url https://<your-backend>.onrender.com
 ```
+
+See [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md) for the full env var reference, security audit summary, rollback steps, and troubleshooting guide.
 
 ---
 

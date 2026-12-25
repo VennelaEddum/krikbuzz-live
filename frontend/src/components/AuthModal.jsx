@@ -38,21 +38,21 @@ export function AuthModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-      <div className="w-full max-w-md bg-[#182438] border border-[#24344F] rounded-2xl p-6 shadow-2xl relative">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+      <div className="w-full max-w-md bg-[#080F20] border border-[#263754] rounded-3xl p-6 shadow-2xl shadow-black/80 relative">
         <button
           onClick={() => setAuthModalOpen(false)}
-          className="absolute right-4 top-4 p-1.5 rounded-lg text-[#9CA3AF] hover:text-white hover:bg-[#0B1220]/60"
+          className="absolute right-4 top-4 p-1.5 rounded-lg text-[#A8B5CC] hover:text-white hover:bg-[#050914]/60"
         >
           <X className="w-5 h-5" />
         </button>
 
         <h2 className="text-xl font-bold">{isSignup ? 'Join Krikbuzz Live' : 'Welcome Back'}</h2>
-        <p className="text-sm text-[#9CA3AF] mt-1">
+        <p className="text-sm text-[#A8B5CC] mt-1">
           {isSignup ? 'Create a fan account to predict overs, chat live, and ask AI.' : 'Sign in to continue predicting and chatting live.'}
         </p>
 
-        <div className="grid grid-cols-2 gap-1 p-1 bg-[#0B1220] rounded-xl mt-5">
+        <div className="grid grid-cols-2 gap-1 p-1 bg-[#050914] rounded-xl mt-5">
           <button
             type="button"
             onClick={() => {
@@ -60,7 +60,7 @@ export function AuthModal() {
               setError('');
             }}
             className={`py-2 rounded-lg text-sm font-semibold transition ${
-              !isSignup ? 'bg-[#182438] text-[#00D084]' : 'text-[#9CA3AF] hover:text-white'
+              !isSignup ? 'bg-[#101D35] text-[#60A5FA]' : 'text-[#A8B5CC] hover:text-white'
             }`}
           >
             Login
@@ -72,7 +72,7 @@ export function AuthModal() {
               setError('');
             }}
             className={`py-2 rounded-lg text-sm font-semibold transition ${
-              isSignup ? 'bg-[#182438] text-[#00D084]' : 'text-[#9CA3AF] hover:text-white'
+              isSignup ? 'bg-[#101D35] text-[#60A5FA]' : 'text-[#A8B5CC] hover:text-white'
             }`}
           >
             Sign Up
@@ -82,7 +82,7 @@ export function AuthModal() {
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
           {isSignup && (
             <div>
-              <label className="block text-xs font-medium text-[#9CA3AF] mb-1.5">Display Name</label>
+              <label className="block text-xs font-medium text-[#A8B5CC] mb-1.5">Display Name</label>
               <input
                 type="text"
                 required
@@ -90,23 +90,23 @@ export function AuthModal() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="CricketFan"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#0B1220] border border-[#24344F] focus:border-[#00D084] focus:outline-none text-sm"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#050914] border border-[#263754] focus:border-[#60A5FA] focus:outline-none text-sm"
               />
             </div>
           )}
           <div>
-            <label className="block text-xs font-medium text-[#9CA3AF] mb-1.5">Email</label>
+            <label className="block text-xs font-medium text-[#A8B5CC] mb-1.5">Email</label>
             <input
               type="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="fan@example.com"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#0B1220] border border-[#24344F] focus:border-[#00D084] focus:outline-none text-sm"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#050914] border border-[#263754] focus:border-[#60A5FA] focus:outline-none text-sm"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-[#9CA3AF] mb-1.5">Password</label>
+            <label className="block text-xs font-medium text-[#A8B5CC] mb-1.5">Password</label>
             <input
               type="password"
               required
@@ -114,7 +114,7 @@ export function AuthModal() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#0B1220] border border-[#24344F] focus:border-[#00D084] focus:outline-none text-sm"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#050914] border border-[#263754] focus:border-[#60A5FA] focus:outline-none text-sm"
             />
           </div>
 
@@ -127,7 +127,7 @@ export function AuthModal() {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-[#00D084] hover:bg-[#00A86B] text-[#0B1220] font-bold text-sm transition disabled:opacity-60"
+            className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-[#1769FF] hover:bg-[#3B82F6] text-white font-bold text-sm transition disabled:opacity-60"
           >
             {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
             {isSignup ? 'Create Fan Account' : 'Sign In'}

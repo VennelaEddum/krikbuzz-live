@@ -48,6 +48,16 @@ services:
         value: "true"
       - key: SIMULATOR_INTERVAL_SECONDS
         value: "3.0"
+      - key: CRICKET_DATA_PROVIDER
+        value: demo
+      - key: CRICKET_API_KEY
+        sync: false # Optional: set securely in Render Dashboard for real provider data
+      - key: CRICKET_SYNC_ENABLED
+        value: "true"
+      - key: CRICKET_SYNC_INTERVAL_SECONDS
+        value: "60"
+      - key: CRICKET_PROVIDER_DELAYED
+        value: "true"
       - key: BOOTSTRAP_ADMIN_EMAIL
         sync: false
       - key: BOOTSTRAP_ADMIN_PASSWORD

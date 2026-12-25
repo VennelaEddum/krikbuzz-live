@@ -32,6 +32,7 @@ class ChatMessageOut(BaseModel):
 
 class AskRequest(BaseModel):
     question: str = Field(..., min_length=2, max_length=500)
+    language: str = Field(default="en", max_length=10)
 
     @field_validator("question")
     @classmethod
@@ -46,4 +47,5 @@ class AskResponse(BaseModel):
     answer: str
     grounded: bool = True
     source: str = "database"
+    language: str = "en"
     facts_used: Optional[List[str]] = None

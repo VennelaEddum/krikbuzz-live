@@ -60,6 +60,16 @@ class Settings(BaseSettings):
     gemini_api_key: str | None = None
     gemini_model: str = "gemini-2.5-flash"
 
+    # External Cricket Data Provider (BACKEND ONLY — never expose CRICKET_API_KEY to frontend or logs)
+    # Supported values: "demo" (default), "cricketdata", "sportmonks" (future adapter), "hybrid"
+    cricket_data_provider: str = "demo"
+    cricket_api_key: str | None = None
+    cricket_api_base_url: str | None = None
+    cricket_sync_enabled: bool = True
+    cricket_sync_interval_seconds: float = 60.0
+    cricket_sync_max_matches: int = 3
+    cricket_provider_delayed: bool = True
+
     # CORS
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000"
 
@@ -107,6 +117,12 @@ class Settings(BaseSettings):
             issues.append("CORS_ORIGINS must specify explicit allowed domains (no wildcard '*') in production.")
         if self.is_sqlite:
             issues.append("DATABASE_URL should point to PostgreSQL in production (not SQLite).")
+        if self.debug:
+            issues.append("DEBUG must be false in production.")
+        if self.bootstrap_admin_password and len(self.bootstrap_admin_password) < 12:
+            issues.append("BOOTSTRAP_ADMIN_PASSWORD should be at least 12 characters in production.")
+        if (self.cricket_data_provider or "demo").strip().lower() not in ("demo",) and not (self.cricket_api_key or "").strip():
+            issues.append("CRICKET_DATA_PROVIDER is non-demo but CRICKET_API_KEY is empty; external sync will stay inactive.")
         return issues
 
 

@@ -39,3 +39,10 @@ build/
 Thumbs.db
 .vscode/
 .idea/
+
+# Private certificates & keys
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt

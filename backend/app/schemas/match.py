@@ -61,6 +61,17 @@ class MatchSummary(BaseModel):
     latest_seq: int
     batting_team: str
     bowling_team: str
+    provider: str = "demo"
+    external_match_id: Optional[str] = None
+    match_format: str = "t20"
+    data_source: str = "demo_simulator"
+    source_label: str = "DEMO SIMULATOR"
+    is_demo_data: bool = True
+    has_ball_by_ball: bool = True
+    sync_status: str = "demo"
+    last_synced_at: Optional[str] = None
+    data_delay_note: Optional[str] = None
+    scheduled_start: Optional[str] = None
     created_at: Optional[datetime] = None
 
 
@@ -103,3 +114,14 @@ class MatchDetailResponse(BaseModel):
     recent_balls: List[BallOut]
     next_predictable_over: Optional[int] = None
     last_over_summary: Optional[dict[str, Any]] = None
+    provider: str = "demo"
+    external_match_id: Optional[str] = None
+    match_format: str = "t20"
+    data_source: str = "demo_simulator"
+    source_label: str = "DEMO SIMULATOR"
+    is_demo_data: bool = True
+    has_ball_by_ball: bool = True
+    sync_status: str = "demo"
+    last_synced_at: Optional[str] = None
+    data_delay_note: Optional[str] = None
+    scheduled_start: Optional[str] = None

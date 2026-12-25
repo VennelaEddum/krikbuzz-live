@@ -13,7 +13,7 @@ from app.models.match import Match
 from app.models.user import User
 from app.schemas.chat import AskRequest, AskResponse
 from app.services.ai_assistant import answer_match_question
-from app.services.cricket_engine import compute_match_state
+from app.services.match_state_helper import build_match_state
 from app.utils.dependencies import get_current_user, get_db
 
 router = APIRouter(prefix="/api/matches", tags=["AI Assistant"])
@@ -39,25 +39,15 @@ async def ask_match(
         .order_by(Ball.seq.asc())
         .all()
     )
-    state = compute_match_state(
-        team_a=match.team_a,
-        team_b=match.team_b,
-        overs_limit=match.overs_limit,
-        balls=balls,
-        match_id=match.id,
-        status=match.status,
-        venue=match.venue,
-        current_cycle=match.current_cycle,
-        team_a_short=match.team_a_short,
-        team_b_short=match.team_b_short,
-    )
+    state = build_match_state(db, match, balls=balls)
 
-    result = await answer_match_question(payload.question, state)
+    result = await answer_match_question(payload.question, state, language=payload.language)
     _ask_history[(current_user.id, match_id)].append(
         {
             "question": payload.question,
             "answer": result["answer"],
             "source": result["source"],
+            "language": result.get("language", payload.language),
             "timestamp": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
         }
     )

@@ -17,6 +17,7 @@ class Ball(Base):
     __tablename__ = "balls"
     __table_args__ = (
         UniqueConstraint("match_id", "seq", name="uq_balls_match_seq"),
+        UniqueConstraint("match_id", "external_event_key", name="uq_balls_match_external_event"),
         Index("ix_balls_match_seq", "match_id", "seq"),
         Index("ix_balls_match_cycle_innings_over", "match_id", "cycle", "innings", "over_number"),
     )
@@ -39,6 +40,7 @@ class Ball(Base):
     batsman_out: Mapped[str | None] = mapped_column(String(100), nullable=True)
     wicket_type: Mapped[str | None] = mapped_column(String(40), nullable=True)
     commentary: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    external_event_key: Mapped[str | None] = mapped_column(String(120), nullable=True)
     timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=_utcnow)
 
     match: Mapped["Match"] = relationship("Match", back_populates="balls")

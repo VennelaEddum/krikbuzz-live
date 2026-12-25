@@ -11,7 +11,8 @@ from app.models.match import Match
 from app.models.user import User
 from app.schemas.match import BallOut, BallsResponse, MatchDetailResponse, MatchSummary, SimulateRequest
 from app.services.ball_simulator import ball_simulator
-from app.services.cricket_engine import ball_to_dict, compute_match_state
+from app.services.cricket_engine import ball_to_dict
+from app.services.match_state_helper import build_match_state
 from app.utils.dependencies import get_db, require_admin
 
 router = APIRouter(prefix="/api/matches", tags=["Matches"])
@@ -25,24 +26,7 @@ def _get_match_or_404(db: Session, match_id: str) -> Match:
 
 
 def _build_state_for_match(db: Session, match: Match) -> dict:
-    balls = (
-        db.query(Ball)
-        .filter(Ball.match_id == match.id, Ball.cycle == match.current_cycle)
-        .order_by(Ball.seq.asc())
-        .all()
-    )
-    return compute_match_state(
-        team_a=match.team_a,
-        team_b=match.team_b,
-        overs_limit=match.overs_limit,
-        balls=balls,
-        match_id=match.id,
-        status=match.status,
-        venue=match.venue,
-        current_cycle=match.current_cycle,
-        team_a_short=match.team_a_short,
-        team_b_short=match.team_b_short,
-    )
+    return build_match_state(db, match)
 
 
 @router.get("")
@@ -72,6 +56,17 @@ def list_matches(db: Session = Depends(get_db)) -> dict:
                 latest_seq=state["latest_seq"],
                 batting_team=state["batting_team"],
                 bowling_team=state["bowling_team"],
+                provider=state["provider"],
+                external_match_id=state["external_match_id"],
+                match_format=state["match_format"],
+                data_source=state["data_source"],
+                source_label=state["source_label"],
+                is_demo_data=state["is_demo_data"],
+                has_ball_by_ball=state["has_ball_by_ball"],
+                sync_status=state["sync_status"],
+                last_synced_at=state["last_synced_at"],
+                data_delay_note=state["data_delay_note"],
+                scheduled_start=state["scheduled_start"],
                 created_at=m.created_at,
             ).model_dump(mode="json")
         )
@@ -121,6 +116,17 @@ def get_match_detail(match_id: str, db: Session = Depends(get_db)) -> MatchDetai
         recent_balls=[BallOut(**b) for b in state["recent_balls"]],
         next_predictable_over=state["next_predictable_over"],
         last_over_summary=state["last_over_summary"],
+        provider=state["provider"],
+        external_match_id=state["external_match_id"],
+        match_format=state["match_format"],
+        data_source=state["data_source"],
+        source_label=state["source_label"],
+        is_demo_data=state["is_demo_data"],
+        has_ball_by_ball=state["has_ball_by_ball"],
+        sync_status=state["sync_status"],
+        last_synced_at=state["last_synced_at"],
+        data_delay_note=state["data_delay_note"],
+        scheduled_start=state["scheduled_start"],
     )
 
 
@@ -150,7 +156,12 @@ async def simulate_deliveries(
     db: Session = Depends(get_db),
     _admin: User = Depends(require_admin),
 ) -> dict:
-    _get_match_or_404(db, match_id)
+    match = _get_match_or_404(db, match_id)
+    if (match.provider or "demo") != "demo":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cannot simulate fake deliveries on a real external provider match.",
+        )
     generated = []
     for idx in range(payload.count):
         step_seed = (payload.seed + idx) if payload.seed is not None else None

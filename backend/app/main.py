@@ -5,23 +5,29 @@ import logging
 from contextlib import asynccontextmanager
 from typing import List
 
-from fastapi import FastAPI, Query, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.config import settings
 from app.database import SessionLocal, init_db
 from app.models.ball import Ball
 from app.models.match import Match
-from app.routers import ask, auth, chat, leaderboard, matches, predictions
+from app.routers import analytics, ask, auth, chat, fantasy, leaderboard, matches, notifications, polls, predictions, providers, summaries
 from app.services.auth_service import ensure_admin_user
 from app.services.ball_simulator import ball_simulator
 from app.services.cricket_engine import ball_to_dict
+from app.services.providers.registry import provider_registry
+from app.services.real_match_sync import real_match_sync
 from app.services.websocket_manager import ws_manager
 
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
 )
+# Never log full outbound URLs containing query-string secrets (e.g. apikey=)
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("httpcore").setLevel(logging.WARNING)
 logger = logging.getLogger(__name__)
 
 
@@ -58,9 +64,11 @@ async def lifespan(_app: FastAPI):
             logger.info("Bootstrap admin ensured for %s", settings.bootstrap_admin_email)
     await ws_manager.start_redis_listener()
     await ball_simulator.start()
+    await real_match_sync.start()
     try:
         yield
     finally:
+        await real_match_sync.stop()
         await ball_simulator.stop()
         await ws_manager.stop_redis_listener()
 
@@ -70,7 +78,27 @@ app = FastAPI(
     version="1.0.0",
     description="AI-Powered Real-Time Cricket Match Centre",
     lifespan=lifespan,
+    docs_url=None if settings.is_production else "/docs",
+    redoc_url=None if settings.is_production else "/redoc",
+    openapi_url=None if settings.is_production else "/openapi.json",
 )
+
+
+@app.middleware("http")
+async def security_headers_middleware(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    if request.url.path.startswith("/api/auth/"):
+        response.headers.setdefault("Cache-Control", "no-store")
+    return response
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    logger.exception("Unhandled error on %s %s", request.method, request.url.path)
+    return JSONResponse(status_code=500, content={"detail": "Internal server error."})
 
 _cors_origins = settings.cors_origin_list
 app.add_middleware(
@@ -88,6 +116,12 @@ app.include_router(predictions.router)
 app.include_router(leaderboard.router)
 app.include_router(chat.router)
 app.include_router(ask.router)
+app.include_router(analytics.router)
+app.include_router(fantasy.router)
+app.include_router(notifications.router)
+app.include_router(summaries.router)
+app.include_router(polls.router)
+app.include_router(providers.router)
 
 
 @app.get("/api/health", tags=["Health"])
@@ -109,6 +143,7 @@ def system_status() -> dict:
         "redis_connected": ws_manager._redis_client is not None,
         "simulator_enabled": settings.simulator_enabled,
         "simulator_interval_seconds": settings.simulator_interval_seconds,
+        "cricket_provider": provider_registry.get_status(),
     }
 
 

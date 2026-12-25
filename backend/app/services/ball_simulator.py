@@ -16,13 +16,19 @@ from app.database import SessionLocal
 from app.models.ball import Ball
 from app.models.match import Match
 from app.services.ai_commentary import generate_ai_commentary, template_commentary
+from app.services.analytics_service import sync_player_statistics
 from app.services.cricket_engine import ball_to_dict, compute_match_state, generate_next_delivery
+from app.services.fantasy_service import award_fantasy_points_for_ball
+from app.services.notification_service import generate_notifications_for_ball
+from app.services.poll_service import auto_close_polls_for_state, ensure_default_polls
 from app.services.prediction_service import (
     get_leaderboard,
     lock_started_over_predictions,
     settle_completed_over_predictions,
 )
+from app.services.summary_service import generate_and_cache_summary
 from app.services.websocket_manager import ws_manager
+from app.services.win_probability import record_win_probability_snapshot
 
 logger = logging.getLogger(__name__)
 
@@ -66,6 +72,7 @@ class BallSimulator:
                 db.rollback()
                 match = db.query(Match).filter(Match.id == settings.demo_match_id).first()
                 assert match is not None
+        ensure_default_polls(db, match)
         return match
 
     def _try_acquire_postgres_leader_lock(self, db: Session) -> bool:
@@ -151,7 +158,7 @@ class BallSimulator:
         lock = self._get_lock(match_id)
         async with lock:
             rng = random.Random(seed) if seed is not None else self._rng
-            ball_payload, scoreboard_summary, over_completed, cycle_restarted, match_cycle, prev_innings, prev_over = (
+            result_tuple = (
                 await asyncio.to_thread(
                     self._commit_next_ball_sync,
                     match_id,
@@ -162,6 +169,16 @@ class BallSimulator:
                     reset_cycle,
                 )
             )
+            (
+                ball_payload,
+                scoreboard_summary,
+                over_completed,
+                cycle_restarted,
+                match_cycle,
+                prev_innings,
+                prev_over,
+                v2_events,
+            ) = result_tuple
 
             # Broadcast immediately (NEVER wait for Gemini commentary!)
             if cycle_restarted:
@@ -177,6 +194,10 @@ class BallSimulator:
 
             await ws_manager.broadcast_ball(match_id, ball_payload)
 
+            # Broadcast v2 real-time events (win probability, analytics, fantasy, notifications, polls)
+            for evt in v2_events:
+                await ws_manager.broadcast_event(match_id, evt)
+
             # Broadcast leaderboard refresh when an over completes and predictions settle
             if over_completed:
                 lb = await asyncio.to_thread(self._fetch_leaderboard_sync, match_id)
@@ -190,6 +211,14 @@ class BallSimulator:
                         "leaderboard": [e.model_dump() for e in lb],
                     },
                 )
+                # Fire-and-forget cached match summary (never delays live ball delivery)
+                sum_type = "final" if scoreboard_summary.get("status") == "completed" else "over"
+                sum_over = -1 if sum_type == "final" else prev_over
+                st = asyncio.create_task(
+                    self._generate_summary_async(match_id, sum_type, prev_innings, sum_over)
+                )
+                self._background_tasks.add(st)
+                st.add_done_callback(self._background_tasks.discard)
 
             # Fire-and-forget async AI commentary enhancement when Gemini key is configured
             if settings.gemini_api_key:
@@ -353,6 +382,59 @@ class BallSimulator:
                     db, match.id, match.current_cycle, delivery["innings"], delivery["over_number"]
                 )
 
+            # Build Krikbuzz Live 2.0 real-time events (all persisted & idempotent)
+            v2_events: List[Dict[str, Any]] = []
+            try:
+                wp_evt = record_win_probability_snapshot(db, new_state)
+                v2_events.append(wp_evt)
+            except Exception as exc:
+                logger.debug("Win probability snapshot skipped: %s", exc)
+
+            try:
+                fantasy_evt = award_fantasy_points_for_ball(db, match, ball_row)
+                if fantasy_evt.get("events_awarded", 0) > 0:
+                    v2_events.append(fantasy_evt)
+            except Exception as exc:
+                logger.debug("Fantasy points update skipped: %s", exc)
+
+            try:
+                notif_evts = generate_notifications_for_ball(db, match, ball_row, state, new_state, over_completed)
+                v2_events.extend(notif_evts)
+            except Exception as exc:
+                logger.debug("Notification generation skipped: %s", exc)
+
+            try:
+                closed_polls = auto_close_polls_for_state(db, match, new_state)
+                v2_events.extend(closed_polls)
+            except Exception as exc:
+                logger.debug("Poll auto-close check skipped: %s", exc)
+
+            if over_completed or cycle_restarted or ball_row.wicket:
+                try:
+                    sync_player_statistics(db, match, balls, new_state)
+                except Exception as exc:
+                    logger.debug("Player stats sync skipped: %s", exc)
+
+            if cycle_restarted:
+                try:
+                    ensure_default_polls(db, match)
+                except Exception as exc:
+                    logger.debug("Default polls seed skipped: %s", exc)
+
+            v2_events.append(
+                {
+                    "type": "analytics_update",
+                    "match_id": match.id,
+                    "cycle": match.current_cycle,
+                    "seq": seq,
+                    "run_rate": new_state["run_rate"],
+                    "required_run_rate": new_state["required_run_rate"],
+                    "total_runs": new_state["total_runs"],
+                    "total_wickets": new_state["total_wickets"],
+                    "overs": new_state["overs"],
+                }
+            )
+
             payload = ball_to_dict(ball_row)
             payload["cycle"] = match.current_cycle
             payload["scoreboard"] = {
@@ -378,7 +460,60 @@ class BallSimulator:
                 match.current_cycle,
                 delivery["innings"],
                 delivery["over_number"],
+                v2_events,
             )
+
+    async def _generate_summary_async(
+        self, match_id: str, summary_type: str, innings: int, over_number: int
+    ) -> None:
+        try:
+            def _load_and_build():
+                with SessionLocal() as db:
+                    match = db.query(Match).filter(Match.id == match_id).first()
+                    if match is None:
+                        return None
+                    balls = (
+                        db.query(Ball)
+                        .filter(Ball.match_id == match.id, Ball.cycle == match.current_cycle)
+                        .order_by(Ball.seq.asc())
+                        .all()
+                    )
+                    state = compute_match_state(
+                        team_a=match.team_a,
+                        team_b=match.team_b,
+                        overs_limit=match.overs_limit,
+                        balls=balls,
+                        match_id=match.id,
+                        status=match.status,
+                        venue=match.venue,
+                        current_cycle=match.current_cycle,
+                        team_a_short=match.team_a_short,
+                        team_b_short=match.team_b_short,
+                    )
+                    return match, balls, state
+
+            loaded = await asyncio.to_thread(_load_and_build)
+            if not loaded:
+                return
+            match, balls, state = loaded
+            with SessionLocal() as db:
+                match_db = db.query(Match).filter(Match.id == match_id).first()
+                if match_db is None:
+                    return
+                summary = await generate_and_cache_summary(
+                    db=db,
+                    match=match_db,
+                    balls=balls,
+                    state=state,
+                    summary_type=summary_type,
+                    innings=innings,
+                    over_number=over_number,
+                )
+            await ws_manager.broadcast_event(match_id, summary)
+        except asyncio.CancelledError:
+            pass
+        except Exception as exc:
+            logger.debug("Async summary generation failed: %s", exc)
 
     async def _enrich_commentary_async(self, match_id: str, ball_payload: Dict[str, Any]) -> None:
         try:
